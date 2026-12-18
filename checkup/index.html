@@ -44,7 +44,7 @@
     </div>
     <div id="reward"></div>
     <div data-join></div>
-    <button class="btn btn-ghost" id="again" style="margin-top:16px">Retake</button>
+    <button class="btn btn-ghost" id="again" style="margin-top:16px">Retake for fun</button>
     <a class="back" href="../" style="text-align:center">← All activities</a>
   </section>
 </div>
@@ -89,19 +89,25 @@ function pickAnswer(k) {
   if (i >= QS.length) return result();
   renderQ();
 }
+const SAVE = "securians_result_checkup";
 function result() {
   const total = scores.reduce((a, b) => a + b, 0);
   const pct = Math.round(total / (QS.length * 2) * 100);
-  const lv = LEVELS.find(l => pct >= l[0]);
-  $("r-emoji").textContent = lv[1];
-  $("r-level").textContent = lv[2];
-  $("r-score").textContent = pct;
-  $("r-meter").style.width = pct + "%";
   // 3 weakest answers first (ties keep question order)
   const weak = QS.map((q, k) => ({ k, s: scores[k] })).sort((a, b) => a.s - b.s || a.k - b.k).slice(0, 3);
   const tips = weak.filter(w => w.s < 2).map(w => QS[w.k].tip);
   while (tips.length < 3) tips.push(["Keep your habits fresh: check your accounts for odd logins now and then.", "Tell a friend one thing you learned today. Teaching it makes it stick.", "Turn on login alerts for your most important accounts."][tips.length]);
-  $("r-tips").innerHTML = tips.map(t => "<li>" + esc(t) + "</li>").join("");
+  const data = { pct, tips };
+  SEC.setJSON(SAVE, data);
+  renderResult(data);
+}
+function renderResult(d) {
+  const lv = LEVELS.find(l => d.pct >= l[0]);
+  $("r-emoji").textContent = lv[1];
+  $("r-level").textContent = lv[2];
+  $("r-score").textContent = d.pct;
+  $("r-meter").style.width = d.pct + "%";
+  $("r-tips").innerHTML = d.tips.map(t => "<li>" + esc(t) + "</li>").join("");
   Reward.mount($("reward"), "checkup");
   show("s-result");
 }
@@ -110,6 +116,10 @@ function start() { i = 0; scores = []; show("s-q"); renderQ(); }
 $("start").addEventListener("click", start);
 $("again").addEventListener("click", start);
 SEC.startSnow($("snow"));
+
+// While the reward is still valid, reloading or coming back from the menu shows the same result and code
+const saved = SEC.getJSON(SAVE, null);
+if (Reward.state("checkup") === "active" && saved) renderResult(saved);
 </script>
 </body>
 </html>

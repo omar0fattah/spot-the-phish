@@ -42,7 +42,7 @@
     <p class="note" style="margin-top:12px">📸 Screenshot your card and share it with a friend!</p>
     <div id="reward"></div>
     <div data-join></div>
-    <button class="btn btn-ghost" id="again" style="margin-top:16px">Retake</button>
+    <button class="btn btn-ghost" id="again" style="margin-top:16px">Retake for fun</button>
     <a class="back" href="../" style="text-align:center">← All activities</a>
   </section>
 </div>
@@ -105,10 +105,15 @@ function pickAnswer(r) {
   if (i >= QS.length) return result();
   renderQ();
 }
+const SAVE = "securians_result_role";
 function result() {
   const max = Math.max.apply(null, Object.values(tally));
   const winners = Object.keys(tally).filter(k => tally[k] === max);
   const key = winners[Math.floor(Math.random() * winners.length)]; // ties are settled at random
+  SEC.setJSON(SAVE, { key });
+  renderResult(key);
+}
+function renderResult(key) {
   const r = ROLES[key];
   $("r-emoji").textContent = r.emoji;
   $("r-role").textContent = r.name;
@@ -124,6 +129,10 @@ function start() { i = 0; tally = { R: 0, B: 0, D: 0, T: 0 }; show("s-q"); rende
 $("start").addEventListener("click", start);
 $("again").addEventListener("click", start);
 SEC.startSnow($("snow"));
+
+// While the reward is still valid, reloading or coming back from the menu shows the same result and code
+const saved = SEC.getJSON(SAVE, null);
+if (Reward.state("role") === "active" && saved && ROLES[saved.key]) renderResult(saved.key);
 </script>
 </body>
 </html>

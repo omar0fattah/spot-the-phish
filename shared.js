@@ -18,7 +18,8 @@
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
 
   // ---- one reward per activity per device ----
-  const PREFIX = { phish: "ELF", links: "LNK", checkup: "CHK", role: "ROL" };
+  const PREFIX = { phish: "ELF", links: "LNK", checkup: "CHK", role: "ROL", grand: "GRD" };
+  const ACTS = ["phish", "links", "checkup", "role"];
   function makeCode(a) {
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O, 1/I
     let c = ""; for (let i = 0; i < 4; i++) c += chars[Math.floor(Math.random() * chars.length)];
@@ -36,19 +37,29 @@
       setJSON(this._key(a), n);
       return { status: "new", code: n.code, end: n.end };
     },
+    // How many of the four activities this phone has won (a code that expired still counts)
+    wonCount() { return ACTS.filter(x => this.state(x) !== "none").length; },
+    _progressNote(a) {
+      if (a === "grand" || this.state("grand") !== "none") return "";
+      const n = this.wonCount();
+      return n === ACTS.length
+        ? '<p class="note" style="margin-top:10px"><b>🏆 You won all 4! Go back to the menu to unlock the grand prize.</b></p>'
+        : '<p class="note" style="margin-top:10px">🏆 ' + n + ' of 4 prizes won. Win all 4 for the grand prize!</p>';
+    },
     _timer: null,
     // Draws the reward panel into `el`. Returns 'new', 'active' or 'used'.
     mount(el, a) {
       const r = this.grant(a);
       clearInterval(this._timer);
       if (r.status === "used") {
-        el.innerHTML = '<div class="used-box">✅ You already got your reward for this activity on this phone.<br>It is one per person. Thanks for playing!</div>';
+        el.innerHTML = '<div class="used-box">✅ ' + (a === "grand" ? "The grand prize was already claimed on this phone." : "You already got your reward for this activity on this phone.") + '<br>It is one per person. Thanks for playing!</div>' + this._progressNote(a);
         return "used";
       }
       const label = (CFG.rewards && CFG.rewards[a]) || "a reward";
       const mins = CFG.rewardMinutes || 20;
       el.innerHTML =
         '<div class="win-box" id="win-box">' +
+          (a === "grand" ? '<div class="gp-title">🏆 GRAND PRIZE 🏆</div>' : '') +
           '<div class="clock-label" id="clock-label">Code valid for</div>' +
           '<div class="clock" id="clock">' + String(mins).padStart(2, "0") + ':00</div>' +
           '<div class="code-label" style="margin-top:14px">Your code</div>' +
@@ -56,6 +67,7 @@
           '<div class="note">Show this screen at the booth within ' + mins + ' minutes to get ' + esc(label) + '.</div>' +
         '</div>' +
         (r.status === "active" ? '<p class="note">Welcome back! Here is your code again.</p>' : "") +
+        this._progressNote(a) +
         '<p class="note small">Volunteers: the timer must be counting down. Frozen or expired means it is not valid.</p>';
       el.querySelector("#code").textContent = r.code;
       const box = el.querySelector("#win-box"), clock = el.querySelector("#clock"), lab = el.querySelector("#clock-label");
@@ -108,5 +120,5 @@
     })();
   }
 
-  window.SEC = { CFG, store, getJSON, setJSON, esc, shuffle, rnd, pick, Reward, startSnow };
+  window.SEC = { ACTS, CFG, store, getJSON, setJSON, esc, shuffle, rnd, pick, Reward, startSnow };
 })();

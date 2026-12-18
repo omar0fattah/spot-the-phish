@@ -10,13 +10,15 @@
 <canvas id="snow"></canvas>
 <div class="wrap">
   <h1>🎄 <span>Securians</span><br>Christmas Booth</h1>
-  <p class="sub">Pick any activity. Each one takes under 3 minutes.</p>
+  <p class="sub">Pick any activity. Each one takes under 3 minutes.<br>Win a small prize in each, and win all four for a bigger one!</p>
 
   <div id="tiles"></div>
 
+  <div id="grand"></div>
+
   <div data-join></div>
 
-  <p class="fine">One reward per activity per phone.<br>Nothing you do here is saved anywhere except on your own phone.</p>
+  <p class="fine">One prize per activity per phone.<br>Nothing you do here is saved anywhere except on your own phone.</p>
 </div>
 
 <script src="config.js"></script>
@@ -36,6 +38,22 @@ document.getElementById("tiles").innerHTML = ACTIVITIES.map(a => {
               : '<span class="badge">Win ' + SEC.esc(rewards[a.id] || "a reward") + '</span>';
   return '<a class="tile" href="' + a.href + '"><div class="tile-icon">' + a.icon + '</div><div><h2>' + a.title + '</h2><p>' + a.desc + '</p>' + badge + '</div></a>';
 }).join("");
+
+// Grand prize: unlocks when all four activities have been won
+function renderGrand() {
+  const el = document.getElementById("grand");
+  const done = SEC.Reward.wonCount();
+  const label = SEC.esc(rewards.grand || "the grand prize");
+  if (SEC.Reward.state("grand") !== "none") { SEC.Reward.mount(el, "grand"); return; }
+  const dots = SEC.ACTS.map(a => SEC.Reward.state(a) !== "none" ? "🎁" : "⚪").join("");
+  if (done === SEC.ACTS.length) {
+    el.innerHTML = '<div class="grand"><h2>🏆 You won all 4!</h2><div class="dots">' + dots + '</div><p>You unlocked ' + label + '. Only tap below when you are next to a volunteer. Your code lasts ' + (SEC.CFG.rewardMinutes || 20) + ' minutes.</p><button class="btn" id="grand-btn">Show my grand prize code</button></div>';
+    document.getElementById("grand-btn").addEventListener("click", () => SEC.Reward.mount(el, "grand"));
+  } else {
+    el.innerHTML = '<div class="grand"><h2>🏆 Win all 4 for ' + label + '</h2><div class="dots">' + dots + '</div><p>' + done + ' of 4 won so far.</p></div>';
+  }
+}
+renderGrand();
 SEC.startSnow(document.getElementById("snow"));
 </script>
 </body>

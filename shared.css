@@ -73,6 +73,14 @@ h1 span { color: var(--gold); }
 .tree { display: inline-block; animation: wobble 1s ease-in-out infinite; }
 @keyframes wobble { 0%,100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } }
 
+.gp-title { font-weight: 800; font-size: 1.1rem; color: var(--red); margin-bottom: 8px; letter-spacing: 1px; }
+.grand { background: rgba(244,201,93,.14); border: 1px solid rgba(244,201,93,.5); border-radius: 16px; padding: 16px; margin: 4px 0 12px; text-align: center; }
+.grand h2 { font-size: 1.1rem; margin-bottom: 6px; }
+.grand p { opacity: .9; font-size: .95rem; line-height: 1.45; }
+.dots { font-size: 1.4rem; letter-spacing: 6px; margin: 8px 0; }
+.grand .btn { background: var(--gold); color: #1b1b1b; margin-top: 10px; }
+.grand .win-box { margin-bottom: 0; }
+
 /* join call to action */
 .join { background: rgba(244,201,93,.14); border: 1px solid rgba(244,201,93,.5); border-radius: 16px; padding: 16px; margin-top: 18px; text-align: center; }
 .join-title { font-weight: 800; font-size: 1.1rem; margin-bottom: 4px; }

@@ -91,8 +91,11 @@
         '<div class="join-title">Join ' + name + ' 🎄</div>' +
         '<p>Workshops and hands-on cybersecurity for beginners. No experience needed.</p>' +
         (CFG.joinUrl
-          ? '<a class="btn" href="' + esc(CFG.joinUrl) + '">Join the club</a>'
-          : '<p class="ask">Ask a ' + name + ' member at the booth how to join!</p>');
+          ? '<a class="btn" href="' + esc(CFG.joinUrl) + '">' + esc(CFG.joinLabel || "Join the club") + '</a>'
+          : '<p class="ask">Ask a ' + name + ' member at the booth how to join!</p>') +
+        (CFG.socials && CFG.socials.length
+          ? '<div class="socials"><span>Follow us:</span>' + CFG.socials.map(s => '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.name) + '</a>').join("") + '</div>'
+          : "");
     });
   }
   document.addEventListener("DOMContentLoaded", fillJoin);

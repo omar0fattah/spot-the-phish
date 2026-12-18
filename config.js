@@ -2,9 +2,17 @@
 window.SECURIANS = {
   clubName: "Securians",
 
-  // Paste the club's join link here (a Google Form, WhatsApp group, Instagram...).
+  // The club's join link (here: the WhatsApp community).
   // While this is empty, the pages tell people to ask a member at the booth.
-  joinUrl: "",
+  joinUrl: "https://chat.whatsapp.com/GwCNrgABveO8S54UbGTOve",
+  joinLabel: "Join our WhatsApp community",
+
+  // Social media buttons shown under the join button
+  socials: [
+    { name: "Instagram", url: "https://www.instagram.com/securianscybersecurityclub" },
+    { name: "TikTok",    url: "https://www.tiktok.com/@securianscybersecuritycb" },
+    { name: "LinkedIn",  url: "https://www.linkedin.com/company/securians-cybersecurity-club/" }
+  ],
 
   // How long a reward code stays valid after winning
   rewardMinutes: 20,

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Security Checkup</title>
+<link rel="stylesheet" href="../shared.css">
+</head>
+<body>
+<canvas id="snow"></canvas>
+<div class="wrap">
+
+  <section class="screen active" id="s-start">
+    <a class="back" href="../">← All activities</a>
+    <h1>🛡️ Security <span>Checkup</span></h1>
+    <p class="sub">Eight quick questions about your everyday habits. You get a score and three easy wins.</p>
+    <div class="rules">
+      <ul>
+        <li>Answer honestly. <b>Nobody sees your answers.</b> They never leave your phone.</li>
+        <li>There are no wrong answers, only quick wins.</li>
+      </ul>
+    </div>
+    <button class="btn btn-red btn-bottom" id="start">Start 🎄</button>
+  </section>
+
+  <section class="screen" id="s-q">
+    <div class="hud"><span id="qn">1 / 8</span></div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="q-title" id="q"></div>
+    <div id="opts"></div>
+  </section>
+
+  <section class="screen" id="s-result">
+    <div class="result">
+      <div class="emoji" id="r-emoji"></div>
+      <h2 id="r-level"></h2>
+      <div class="tag">Your security score</div>
+      <div class="score" id="r-score"></div>
+      <div class="meter"><i id="r-meter"></i></div>
+      <div class="tips">
+        <h3>Your 3 quick wins</h3>
+        <ol id="r-tips"></ol>
+      </div>
+    </div>
+    <div id="reward"></div>
+    <div data-join></div>
+    <button class="btn btn-ghost" id="again" style="margin-top:16px">Retake</button>
+    <a class="back" href="../" style="text-align:center">← All activities</a>
+  </section>
+</div>
+
+<script src="../config.js"></script>
+<script src="../shared.js"></script>
+<script>
+// a = answers: [Always, Sometimes, Never] worth 2, 1, 0
+const QS = [
+  { q: "Do you use a different password for each important account?", tip: "Reusing passwords turns one leak into many hacked accounts. Start by giving your email and your main social account their own unique passwords." },
+  { q: "Is 2-step login (2FA) turned on for your email?", tip: "Turn on 2-step login for your email first. If someone gets into your email, they can reset almost everything else." },
+  { q: "Do you install phone and app updates when they come?", tip: "Switch on automatic updates. Many attacks use bugs that were already fixed months ago." },
+  { q: "Do you avoid logging into banking or email on public Wi-Fi?", tip: "For anything sensitive on the move, use your mobile data instead of public Wi-Fi." },
+  { q: "Do you check a link or sender before you tap it?", tip: "Before tapping, press and hold a link to see where it really goes, and check the sender's address, not just their name." },
+  { q: "Is your phone locked with a PIN or fingerprint, not just a swipe?", tip: "Use a PIN or fingerprint. A lost phone with no lock is an open door to all your accounts." },
+  { q: "Are your photos and files backed up somewhere else?", tip: "Turn on automatic backup so a lost, broken or locked phone is an annoyance, not a disaster." },
+  { q: "Do you use a password manager or long passphrases?", tip: "A password manager, or a passphrase of 4 random words, beats a short password you can remember." }
+];
+const OPTS = [["Always", 2], ["Sometimes", 1], ["Not really", 0]];
+const LEVELS = [
+  [85, "🎅", "Cyber Santa", "Your habits are strong. Keep it up!"],
+  [60, "🧝", "Cyber Elf", "Good habits with a few gaps to close."],
+  [35, "🎁", "Apprentice Elf", "A decent start. The tips below are easy wins."],
+  [0,  "🥚", "Rookie Elf", "Everyone starts somewhere. Three small changes will help a lot."]
+];
+
+const { Reward, esc } = SEC;
+const $ = id => document.getElementById(id);
+function show(id) { document.querySelectorAll(".screen").forEach(s => s.classList.remove("active")); $(id).classList.add("active"); }
+
+let i = 0, scores = [];
+function renderQ() {
+  $("qn").textContent = (i + 1) + " / " + QS.length;
+  $("bar").style.width = (i / QS.length * 100) + "%";
+  $("q").textContent = QS[i].q;
+  $("opts").innerHTML = OPTS.map((o, k) => '<button class="opt" data-k="' + k + '">' + o[0] + '</button>').join("");
+  document.querySelectorAll(".opt").forEach(b => b.addEventListener("click", () => pickAnswer(+b.dataset.k)));
+}
+function pickAnswer(k) {
+  scores[i] = OPTS[k][1];
+  i++;
+  if (i >= QS.length) return result();
+  renderQ();
+}
+function result() {
+  const total = scores.reduce((a, b) => a + b, 0);
+  const pct = Math.round(total / (QS.length * 2) * 100);
+  const lv = LEVELS.find(l => pct >= l[0]);
+  $("r-emoji").textContent = lv[1];
+  $("r-level").textContent = lv[2];
+  $("r-score").textContent = pct;
+  $("r-meter").style.width = pct + "%";
+  // 3 weakest answers first (ties keep question order)
+  const weak = QS.map((q, k) => ({ k, s: scores[k] })).sort((a, b) => a.s - b.s || a.k - b.k).slice(0, 3);
+  const tips = weak.filter(w => w.s < 2).map(w => QS[w.k].tip);
+  while (tips.length < 3) tips.push(["Keep your habits fresh: check your accounts for odd logins now and then.", "Tell a friend one thing you learned today. Teaching it makes it stick.", "Turn on login alerts for your most important accounts."][tips.length]);
+  $("r-tips").innerHTML = tips.map(t => "<li>" + esc(t) + "</li>").join("");
+  Reward.mount($("reward"), "checkup");
+  show("s-result");
+}
+function start() { i = 0; scores = []; show("s-q"); renderQ(); }
+
+$("start").addEventListener("click", start);
+$("again").addEventListener("click", start);
+SEC.startSnow($("snow"));
+</script>
+</body>
+</html>

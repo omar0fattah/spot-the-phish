@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Which Cyber Role Are You?</title>
+<link rel="stylesheet" href="../shared.css">
+</head>
+<body>
+<canvas id="snow"></canvas>
+<div class="wrap">
+
+  <section class="screen active" id="s-start">
+    <a class="back" href="../">← All activities</a>
+    <h1>🧭 Which Cyber <span>Role</span> Are You?</h1>
+    <p class="sub">Six quick questions. Find out which part of cybersecurity fits you best.</p>
+    <div class="rules">
+      <ul>
+        <li>Pick the answer that feels most like <b>you</b>.</li>
+        <li>It's just for fun, not a real test.</li>
+      </ul>
+    </div>
+    <button class="btn btn-red btn-bottom" id="start">Start 🎄</button>
+  </section>
+
+  <section class="screen" id="s-q">
+    <div class="hud"><span id="qn">1 / 6</span></div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="q-title" id="q"></div>
+    <div id="opts"></div>
+  </section>
+
+  <section class="screen" id="s-result">
+    <div class="result" id="card">
+      <div class="emoji" id="r-emoji"></div>
+      <h2 id="r-role"></h2>
+      <div class="tag" id="r-tag"></div>
+      <p id="r-desc"></p>
+      <div class="try"><b>Try this first:</b> <span id="r-try"></span></div>
+      <p class="note" style="color:var(--muted);text-align:center;margin-top:14px" id="r-club"></p>
+    </div>
+    <p class="note" style="margin-top:12px">📸 Screenshot your card and share it with a friend!</p>
+    <div id="reward"></div>
+    <div data-join></div>
+    <button class="btn btn-ghost" id="again" style="margin-top:16px">Retake</button>
+    <a class="back" href="../" style="text-align:center">← All activities</a>
+  </section>
+</div>
+
+<script src="../config.js"></script>
+<script src="../shared.js"></script>
+<script>
+// Each answer maps to a role: R = Breaker, B = Defender, D = Detective, T = Builder
+const QS = [
+  { q: "A mysterious locked box appears on your desk. What do you do?", a: [
+    ["Try to find a way to open it", "R"], ["Check who left it and make sure it's safe", "B"],
+    ["Study it for clues about who made it", "D"], ["Think about how you'd build a better lock", "T"] ] },
+  { q: "What's your ideal free Saturday?", a: [
+    ["Beating a tricky puzzle or game level", "R"], ["Setting up an alarm or backup for my stuff", "B"],
+    ["Watching or reading a good mystery", "D"], ["Building or fixing something with my hands or code", "T"] ] },
+  { q: "Your friends would describe you as...", a: [
+    ["Curious and a bit of a troublemaker", "R"], ["Protective and reliable", "B"],
+    ["Sharp-eyed, notices everything", "D"], ["Always tinkering with something", "T"] ] },
+  { q: "Your phone does something strange. First reaction?", a: [
+    ["How did that happen? Let me poke at it", "R"], ["Check settings and lock things down", "B"],
+    ["Look back at what I did just before it started", "D"], ["Try to fix it myself", "T"] ] },
+  { q: "Pick a movie hero:", a: [
+    ["The clever hacker on the heist crew", "R"], ["The security chief protecting the building", "B"],
+    ["The detective piecing the case together", "D"], ["The engineer with all the gadgets", "T"] ] },
+  { q: "Choose a superpower:", a: [
+    ["Get into anywhere", "R"], ["Spot trouble before it happens", "B"],
+    ["Find anything that's hidden", "D"], ["Make anything work", "T"] ] }
+];
+const ROLES = {
+  R: { emoji: "🥷", name: "The Breaker (Red Team)", tag: "You think like an attacker, for good.",
+       desc: "Red teamers and penetration testers get permission to break into systems so companies can fix weaknesses before real criminals find them. You like testing limits and finding the gap nobody noticed.",
+       tryIt: "Try a free beginner room on TryHackMe, or solve a simple CTF challenge." },
+  B: { emoji: "🛡️", name: "The Defender (Blue Team)", tag: "You keep the castle standing.",
+       desc: "Blue teamers watch networks, spot attacks as they happen and stop them. You care about keeping people and systems safe, and you stay calm when something goes wrong.",
+       tryIt: "Learn how to read basic system logs, and try a beginner blue team challenge." },
+  D: { emoji: "🔎", name: "The Detective (Forensics and OSINT)", tag: "You find what others miss.",
+       desc: "Digital detectives investigate what happened after an attack, recover evidence and trace where things came from. You like patience, patterns and finding the one clue that cracks the case.",
+       tryIt: "Try a beginner OSINT challenge: find out where a photo was taken using only what is in it." },
+  T: { emoji: "🛠️", name: "The Builder (Networks and Automation)", tag: "You make secure things actually work.",
+       desc: "Builders design secure networks, write tools and automate boring work. Every defender and attacker depends on someone who can build and understand the systems themselves.",
+       tryIt: "Set up a small Linux virtual machine and write a short script that does something useful." }
+};
+
+const { Reward, esc, shuffle } = SEC;
+const $ = id => document.getElementById(id);
+function show(id) { document.querySelectorAll(".screen").forEach(s => s.classList.remove("active")); $(id).classList.add("active"); }
+
+let i = 0, tally;
+function renderQ() {
+  $("qn").textContent = (i + 1) + " / " + QS.length;
+  $("bar").style.width = (i / QS.length * 100) + "%";
+  $("q").textContent = QS[i].q;
+  const opts = shuffle(QS[i].a);
+  $("opts").innerHTML = opts.map(o => '<button class="opt" data-r="' + o[1] + '">' + esc(o[0]) + '</button>').join("");
+  document.querySelectorAll(".opt").forEach(b => b.addEventListener("click", () => pickAnswer(b.dataset.r)));
+}
+function pickAnswer(r) {
+  tally[r]++;
+  i++;
+  if (i >= QS.length) return result();
+  renderQ();
+}
+function result() {
+  const max = Math.max.apply(null, Object.values(tally));
+  const winners = Object.keys(tally).filter(k => tally[k] === max);
+  const key = winners[Math.floor(Math.random() * winners.length)]; // ties are settled at random
+  const r = ROLES[key];
+  $("r-emoji").textContent = r.emoji;
+  $("r-role").textContent = r.name;
+  $("r-tag").textContent = r.tag;
+  $("r-desc").textContent = r.desc;
+  $("r-try").textContent = r.tryIt;
+  $("r-club").textContent = (SEC.CFG.clubName || "The club") + " runs workshops for every one of these paths.";
+  Reward.mount($("reward"), "role");
+  show("s-result");
+}
+function start() { i = 0; tally = { R: 0, B: 0, D: 0, T: 0 }; show("s-q"); renderQ(); }
+
+$("start").addEventListener("click", start);
+$("again").addEventListener("click", start);
+SEC.startSnow($("snow"));
+</script>
+</body>
+</html>

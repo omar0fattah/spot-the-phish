@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Spot the Phish</title>
+<style>
+  :root {
+    --bg: #0f2a1f;
+    --bg2: #143627;
+    --card: #ffffff;
+    --ink: #1b1b1b;
+    --muted: #6b6b6b;
+    --line: #e4e4e4;
+    --red: #d62839;
+    --red-dark: #a51d2b;
+    --green: #2a9d5c;
+    --green-dark: #1f7646;
+    --gold: #f4c95d;
+    --snow: #ffffff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: #0f2a1f; }
+  html, body { min-height: 100%; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(circle at top, var(--bg2), var(--bg) 70%);
+    color: #fff;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #snow { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+  .wrap { position: relative; z-index: 1; max-width: 480px; margin: 0 auto; padding: 16px; min-height: 100%; display: flex; flex-direction: column; }
+  .screen { display: none; flex: 1; flex-direction: column; }
+  .screen.active { display: flex; }
+
+  h1 { font-size: 2rem; line-height: 1.1; text-align: center; margin: 24px 0 8px; }
+  h1 span { color: var(--gold); }
+  .sub { text-align: center; opacity: .85; margin-bottom: 24px; }
+  .rules { background: rgba(255,255,255,.08); border-radius: 14px; padding: 16px 18px; margin-bottom: 24px; line-height: 1.6; }
+  .rules li { margin-left: 18px; }
+
+  .btn { display: block; width: 100%; border: 0; border-radius: 14px; padding: 16px; font-size: 1.1rem; font-weight: 700; cursor: pointer; color: #fff; }
+  .btn:active { transform: scale(.98); }
+  .btn-start { background: var(--red); box-shadow: 0 4px 0 var(--red-dark); margin-top: auto; }
+
+  /* Game */
+  .hud { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-weight: 700; }
+  .timer-bar { height: 10px; background: rgba(255,255,255,.15); border-radius: 99px; overflow: hidden; margin-bottom: 14px; }
+  .timer-fill { height: 100%; width: 100%; background: var(--gold); transition: width .1s linear; }
+  .timer-fill.low { background: var(--red); }
+
+  .email { background: var(--card); color: var(--ink); border-radius: 14px; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+  .email-head { padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  .from-row { display: flex; gap: 10px; align-items: center; }
+  .avatar { width: 38px; height: 38px; border-radius: 50%; background: #c9d6cf; color: #1b4332; display: grid; place-items: center; font-weight: 700; flex-shrink: 0; }
+  .from-name { font-weight: 700; }
+  .from-addr { font-size: .85rem; color: var(--muted); word-break: break-all; }
+  .subject { font-weight: 700; font-size: 1.05rem; margin-top: 10px; }
+  .email-body { padding: 14px 16px 16px; line-height: 1.5; font-size: .95rem; }
+  .email-body p + p { margin-top: 8px; }
+  .link-btn { display: inline-block; margin-top: 12px; background: #1d4ed8; color: #fff; padding: 8px 14px; border-radius: 8px; font-weight: 600; font-size: .9rem; }
+  .link-url { font-size: .8rem; color: var(--muted); margin-top: 6px; word-break: break-all; }
+  .link-url::before { content: "🔗 "; }
+  .attach { display: inline-flex; gap: 6px; align-items: center; margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: .9rem; }
+
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+  .btn-legit { background: var(--green); box-shadow: 0 4px 0 var(--green-dark); }
+  .btn-phish { background: var(--red); box-shadow: 0 4px 0 var(--red-dark); }
+
+  .feedback { position: fixed; inset: 0; z-index: 5; display: none; align-items: center; justify-content: center; padding: 24px; background: rgba(0,0,0,.6); }
+  .feedback.show { display: flex; }
+  .fb-card { background: var(--card); color: var(--ink); border-radius: 16px; padding: 20px; max-width: 420px; width: 100%; text-align: center; }
+  .fb-title { font-size: 1.4rem; font-weight: 800; margin-bottom: 8px; }
+  .fb-title.ok { color: var(--green); }
+  .fb-why { line-height: 1.5; }
+
+  /* End screens */
+  .center { text-align: center; }
+  .big-emoji { font-size: 4rem; margin: 24px 0 8px; text-align: center; }
+  .lose-why { background: rgba(255,255,255,.1); border-radius: 14px; padding: 16px; margin: 16px 0 24px; line-height: 1.5; }
+  .btn-retry { background: var(--red); box-shadow: 0 4px 0 var(--red-dark); margin-top: auto; }
+
+  .win-box { background: var(--card); color: var(--ink); border-radius: 18px; padding: 22px 16px; margin: 12px 0; text-align: center; animation: glow 1.6s ease-in-out infinite; }
+  @keyframes glow { 0%,100% { box-shadow: 0 0 0 4px var(--gold), 0 0 24px rgba(244,201,93,.5); } 50% { box-shadow: 0 0 0 4px var(--red), 0 0 36px rgba(214,40,57,.6); } }
+  .clock { font-size: 2.6rem; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 1px; }
+  .clock-label, .code-label { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .code { font-size: 2rem; font-weight: 800; font-family: ui-monospace, Menlo, monospace; color: var(--red); margin: 4px 0 14px; letter-spacing: 2px; }
+  .win-box.expired { animation: none; box-shadow: 0 0 0 4px #999; }
+  .win-box.expired .clock { color: var(--red); }
+  .win-box.expired .code { text-decoration: line-through; color: #999; }
+  .tree { display: inline-block; animation: wobble 1s ease-in-out infinite; }
+  @keyframes wobble { 0%,100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } }
+  .note { text-align: center; opacity: .85; font-size: .9rem; line-height: 1.5; }
+  .used-box { background: rgba(255,255,255,.1); border-radius: 16px; padding: 18px; margin: 12px 0; text-align: center; line-height: 1.5; }
+  .back { display: inline-block; color: #fff; opacity: .8; text-decoration: none; font-size: .9rem; padding: 4px 0; text-align: center; }
+  .note.small { font-size: .8rem; opacity: .7; margin-top: 10px; }
+  .win-box .note { color: var(--muted); }
+  .win-box.expired { animation: none; box-shadow: 0 0 0 4px #999; }
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+<div class="wrap">
+
+  <!-- Start -->
+  <section class="screen active" id="s-start">
+    <a class="back" href="../" style="text-align:left">← All activities</a>
+    <h1>🎣 Spot the <span>Phish</span></h1>
+    <p class="sub">The Grinch is flooding the North Pole inbox. Can you tell real emails from fakes?</p>
+    <div class="rules">
+      <ul>
+        <li>You'll see <b>6 emails</b>.</li>
+        <li>Tap <b>Legit</b> or <b>Phish</b> for each one.</li>
+        <li>Get <b>all 6 right</b> within <b>60 seconds</b> to win.</li>
+        <li>One wrong answer and it's game over.</li>
+      </ul>
+    </div>
+    <button class="btn btn-start" id="start">Start 🎄</button>
+  </section>
+
+  <!-- Game -->
+  <section class="screen" id="s-game">
+    <div class="hud"><span id="progress">1 / 6</span><span id="time">60s</span></div>
+    <div class="timer-bar"><div class="timer-fill" id="timer-fill"></div></div>
+    <div class="email" id="email"></div>
+    <div class="choices">
+      <button class="btn btn-legit" data-answer="legit">✅ Legit</button>
+      <button class="btn btn-phish" data-answer="phish">🎣 Phish</button>
+    </div>
+  </section>
+
+  <!-- Lose -->
+  <section class="screen" id="s-lose">
+    <div class="big-emoji">🎣</div>
+    <h1 id="lose-title">You got phished!</h1>
+    <div class="lose-why" id="lose-why"></div>
+    <button class="btn btn-retry" id="retry">Try again</button>
+    <a class="back" href="../" style="margin-top:12px">← All activities</a>
+  </section>
+
+  <!-- Win -->
+  <section class="screen" id="s-win">
+    <div class="big-emoji"><span class="tree">🎄</span></div>
+    <h1 id="win-title">You <span>won!</span></h1>
+    <div id="reward"></div>
+    <div data-join></div>
+    <button class="btn btn-retry" id="again" style="margin-top:16px;background:rgba(255,255,255,.12);box-shadow:none">Play again for fun</button>
+    <a class="back" href="../" style="margin-top:12px">← All activities</a>
+  </section>
+</div>
+
+<div class="feedback" id="feedback">
+  <div class="fb-card">
+    <div class="fb-title ok" id="fb-title">Correct!</div>
+    <div class="fb-why" id="fb-why"></div>
+  </div>
+</div>
+
+<script src="../config.js"></script>
+<script src="../shared.js"></script>
+<script>
+// ---------- Email pool (fictional brands only) ----------
+const POOL = [
+  // ---------- Legit (20) ----------
+  { phish: false, name: "North Pole Bank", addr: "alerts@northpolebank.com",
+    subject: "Your December statement is ready",
+    body: "<p>Hi, your monthly statement is now available in the North Pole Bank app.</p><p>Reminder: we will never ask for your password or PIN by email.</p>",
+    link: { text: "View statement", url: "northpolebank.com/statements" },
+    why: "Real domain, no urgency, and it reminds you it will never ask for your password." },
+  { phish: false, name: "Reindeer Express", addr: "tracking@reindeerexpress.com",
+    subject: "Your package is on the way",
+    body: "<p>Good news! Your parcel left our sleigh hub today.</p><p>Tracking number: RX-{n5}-NP. Estimated delivery: 2 days.</p>",
+    link: { text: "Track package", url: "reindeerexpress.com/track/RX-{n5}-NP" },
+    why: "Matching domain, a specific tracking number, and the link goes to the same domain." },
+  { phish: false, name: "ElfMail", addr: "no-reply@elfmail.com",
+    subject: "New sign-in to your account",
+    body: "<p>We noticed a new sign-in from Chrome on Windows.</p><p>If this was you, no action is needed. If not, open the ElfMail app and change your password in Settings.</p>",
+    why: "No link to click. It tells you to go to the app yourself, which is exactly what real services do." },
+  { phish: false, name: "Campus IT Desk", addr: "it@npu.edu",
+    subject: "Scheduled Wi-Fi maintenance on {day}",
+    body: "<p>Campus Wi-Fi will be down on {day} from 2 to 4 AM for upgrades.</p><p>No action is needed from you.</p>",
+    why: "University domain, no link, and nothing asked of you. Just information." },
+  { phish: false, name: "Santa's Workshop HR", addr: "hr@santasworkshop.com",
+    subject: "Holiday party on the 20th",
+    body: "<p>Hi team, the holiday party is on the 20th at 6 PM in the Main Hall.</p><p>Hot chocolate is on us! 🍫</p>",
+    why: "Internal domain, normal tone, no link, no attachment, and no request." },
+  { phish: false, name: "SnowStream", addr: "billing@snowstream.com",
+    subject: "Your receipt",
+    body: "<p>Thanks for your payment of ${amt} for SnowStream Basic.</p><p>Manage your plan anytime in the app.</p>",
+    why: "Real domain, a small expected charge, and it points you to the app instead of a link." },
+  { phish: false, name: "Gingerbread Café", addr: "hello@gingerbreadcafe.com",
+    subject: "20% off hot drinks this week ☕",
+    body: "<p>Show code <b>COZY20</b> at the counter for 20% off any hot drink until Sunday.</p>",
+    link: { text: "See menu", url: "gingerbreadcafe.com/menu" },
+    why: "Matching domain, a normal promotion, and no personal info requested." },
+  { phish: false, name: "NPU Library", addr: "library@npu.edu",
+    subject: "Your book is due in 3 days",
+    body: "<p>\"Intro to Networking\" is due back on Friday.</p><p>You can renew it at the library desk or in the student portal.</p>",
+    why: "University domain, a specific book, no threats, and no link." },
+  { phish: false, name: "Jingle Mobile", addr: "billing@jinglemobile.com",
+    subject: "Your December bill is ready",
+    body: "<p>Your bill for this month is now available in the Jingle Mobile app.</p><p>Amount due: ${amt}. Due date: the 28th.</p>",
+    why: "Real domain, a normal bill, and it points you to the app instead of asking for card details." },
+  { phish: false, name: "Holly Shop", addr: "orders@holly-shop.com",
+    subject: "Order #{n5} confirmed",
+    body: "<p>Thanks for your order! Your Christmas lights will ship in 2 days.</p><p>You can view or cancel your order in your account.</p>",
+    link: { text: "View order", url: "holly-shop.com/orders/{n5}" },
+    why: "Matching domain, an order you would remember placing, and the link stays on the same site." },
+  { phish: false, name: "Yule Games", addr: "no-reply@yulegames.com",
+    subject: "Your login code",
+    body: "<p>Your Yule Games login code is <b>{n6}</b>.</p><p>It expires in 10 minutes. Never share this code with anyone, including us.</p>",
+    why: "You just tried to log in, it has no link, and it warns you never to share the code." },
+  { phish: false, name: "Sleigh Rides", addr: "receipts@sleighrides.com",
+    subject: "Your trip receipt",
+    body: "<p>Thanks for riding with Sleigh Rides. Your trip to the Main Gate cost ${amt}.</p>",
+    why: "Real domain, a trip you took, and nothing is asked of you." },
+  { phish: false, name: "Frosty Fitness", addr: "classes@frostyfitness.com",
+    subject: "Yoga class moved to 6 PM",
+    body: "<p>Tonight's yoga class has moved to 6 PM in Studio B.</p>",
+    link: { text: "See schedule", url: "frostyfitness.com/classes" },
+    why: "Matching domain, a small useful update, and no personal info requested." },
+  { phish: false, name: "Tinsel Tickets", addr: "tickets@tinseltickets.com",
+    subject: "Your Winter Concert tickets",
+    body: "<p>Your tickets are attached. Show the QR code at the door.</p>",
+    attach: "Concert_Tickets.pdf",
+    why: "Real domain, tickets you bought, and a normal .pdf attachment." },
+  { phish: false, name: "Candy Cane Cloud", addr: "no-reply@candycanecloud.com",
+    subject: "Your storage is 80% full",
+    body: "<p>You have used 80% of your free storage. You can manage your files or upgrade anytime in the Candy Cane Cloud app.</p>",
+    why: "Real domain, no deadline or threat, and it points you to the app." },
+  { phish: false, name: "NPU Registrar", addr: "registrar@npu.edu",
+    subject: "Final exam schedule posted",
+    body: "<p>The final exam schedule is now available. Log in to the student portal as usual to see your dates.</p>",
+    why: "University domain, no link, and it tells you to use the portal the way you normally do." },
+  { phish: false, name: "Snowflake Pay", addr: "no-reply@snowflakepay.com",
+    subject: "You sent ${amt} to Mia",
+    body: "<p>Your payment of ${amt} to Mia was sent. If you did not make this payment, open the Snowflake Pay app and report it.</p>",
+    why: "Real domain, a payment you can check, and it sends you to the app instead of a link." },
+  { phish: false, name: "Santa's Workshop HR", addr: "payroll@santasworkshop.com",
+    subject: "Your payslip is available",
+    body: "<p>Your December payslip is available in the HR portal. Log in with your usual company login to view it.</p>",
+    why: "Internal domain, no attachment, and no link. It points you to the portal you already use." },
+  { phish: false, name: "NPU Cyber Club", addr: "club@npu.edu",
+    subject: "Meeting this Thursday at 5 PM",
+    body: "<p>We are meeting this Thursday at 5 PM in Room 204 for a beginner CTF session. Bring a laptop if you have one!</p>",
+    why: "University domain, a normal announcement, and nothing is asked of you." },
+  { phish: false, name: "Reindeer Express", addr: "tracking@reindeerexpress.com",
+    subject: "Pickup point changed",
+    body: "<p>Your parcel RX-{n5}-NP will now be held at the Main Gate pickup point because nobody was home.</p>",
+    link: { text: "See pickup details", url: "reindeerexpress.com/track/RX-{n5}-NP" },
+    why: "Real domain, a tracking number, no payment requested, and the link stays on the same domain." },
+
+  // ---------- Phish (20) ----------
+  { phish: true, name: "North Pole Bank", addr: "security@northpolebank-verify.com",
+    subject: "URGENT: Your account has been suspended",
+    body: "<p>We detected unusual activity. Your account will be <b>permanently closed</b> unless you verify within 24 hours.</p>",
+    link: { text: "Verify now", url: "northpolebank-verify.com/login" },
+    why: "Fake domain (northpolebank-verify.com, not northpolebank.com) plus scary urgency. Classic phishing." },
+  { phish: true, name: "Reindeer Express", addr: "delivery@reindeer-express-parcel.xyz",
+    subject: "Delivery failed: customs fee required",
+    body: "<p>Your parcel is on hold. Pay a <b>${amt}</b> customs fee to release it today.</p>",
+    link: { text: "Pay fee", url: "reindeer-express-parcel.xyz/pay" },
+    why: "Weird .xyz domain and a small \"fee\" to get your card details. A very common scam." },
+  { phish: true, name: "ElfMail Support", addr: "support@elfmai1.com",
+    subject: "Your mailbox is full",
+    body: "<p>Your mailbox has reached its limit. <b>Reply with your password</b> and we will upgrade your storage for free.</p>",
+    why: "Look closely: elfmai1.com uses the number 1 instead of an L. And no real service asks for your password." },
+  { phish: true, name: "Santa Claus 🎅", addr: "santa.official.giveaway@gmail.com",
+    subject: "You've been selected for a $500 gift card!",
+    body: "<p>Congratulations!! You are one of 10 lucky winners. Claim your gift card in the next <b>15 minutes</b> before it goes to someone else!</p>",
+    link: { text: "Claim prize", url: "santa-giveaway-claim.top/win" },
+    why: "Too good to be true, a free Gmail address, a countdown, and a strange link." },
+  { phish: true, name: "Campus IT Desk", addr: "it-desk@npu-edu.support",
+    subject: "Your password expires TODAY",
+    body: "<p>Your university password expires today. Click below to keep your current password, or you will lose access to all systems.</p>",
+    link: { text: "Keep my password", url: "npu-edu.support/keep-password" },
+    why: "The real IT domain is npu.edu. This is npu-edu.support, a fake look-alike with fake urgency." },
+  { phish: true, name: "SnowStream", addr: "billing@snowstream.com.billing-update.net",
+    subject: "Payment declined: update your card",
+    body: "<p>We couldn't process your payment. Update your card details now to avoid losing access.</p>",
+    link: { text: "Update card", url: "snowstream.com.billing-update.net/card" },
+    why: "Read the end of the address: the real domain is billing-update.net. \"snowstream.com\" at the start is just decoration." },
+  { phish: true, name: "Dr. Frost", addr: "dr.frost.npu@gmail.com",
+    subject: "Quick favor",
+    body: "<p>Are you available? I'm in a meeting and need you to buy 3 gift cards for a student event. I'll pay you back today. Please keep this between us.</p>",
+    why: "Gift card requests, secrecy and a personal Gmail address. Professors don't do this. It's a well-known scam." },
+  { phish: true, name: "Santa's Workshop HR", addr: "hr@santasworkshop.com",
+    subject: "Your year-end bonus details",
+    body: "<p>Please open the attached file to see your bonus amount.</p>",
+    attach: "Bonus_Details.pdf.exe",
+    why: "The sender looks right, but the attachment ends in .exe. It's a program pretending to be a PDF." },
+  { phish: true, name: "Jingle Mobile", addr: "support@jingle-mobile-help.net",
+    subject: "Your SIM will be blocked in 2 hours",
+    body: "<p>We could not verify your identity. Your SIM card will be <b>blocked</b> unless you confirm your details now.</p>",
+    link: { text: "Confirm identity", url: "jingle-mobile-help.net/verify" },
+    why: "Strange domain, a scary deadline, and a request for your identity details." },
+  { phish: true, name: "Holly Shop", addr: "holly-shop-orders@outlook.com",
+    subject: "Invoice: Laptop order #{n5} (${amt}00)",
+    body: "<p>Thank you for your purchase of 1 laptop. If you did not place this order, call us right away at <b>+1 555 0142</b> to cancel.</p>",
+    why: "You never ordered a laptop, the sender is a free Outlook address, and it wants you to call a number. That's a classic callback scam." },
+  { phish: true, name: "Yule Games", addr: "support@yule-games.co",
+    subject: "Your account was reported: verify to avoid a ban",
+    body: "<p>Another player reported your account. Verify your login within 12 hours or it will be <b>banned</b>.</p>",
+    link: { text: "Verify account", url: "yule-games.co/verify" },
+    why: "The real domain is yulegames.com. This one has a hyphen and a .co ending, plus a ban threat to rush you." },
+  { phish: true, name: "Sleigh Rides", addr: "lostandfound@sleighrides-driver.top",
+    subject: "Your driver found your wallet",
+    body: "<p>Your driver found a wallet in the car. Pay a <b>${amt}</b> return fee to get it back.</p>",
+    link: { text: "Pay return fee", url: "sleighrides-driver.top/pay" },
+    why: "Odd .top domain and a small payment demand to get your card details. Real apps handle lost items in the app." },
+  { phish: true, name: "Frosty Fitness", addr: "promo@frostyfitness.win",
+    subject: "Win a FREE 1-year membership!",
+    body: "<p>Complete this 30-second survey and win a <b>free 1-year membership</b>. Only 3 spots left!</p>",
+    link: { text: "Start survey", url: "frostyfitness.win/survey" },
+    why: "Too good to be true, fake scarcity, and a .win domain. The real one is frostyfitness.com." },
+  { phish: true, name: "Tinsel Tickets", addr: "tickets@tinseltickets.com",
+    subject: "Your tickets (open to view)",
+    body: "<p>Your tickets are attached. Open the file in your browser to view them.</p>",
+    attach: "Concert_Tickets.html",
+    why: "A ticket should be a PDF or show in the app. An .html attachment can open a fake login page in your browser." },
+  { phish: true, name: "Candy Cane Cloud", addr: "no-reply@candycane-cloud.ru",
+    subject: "Storage full: files will be deleted in 1 hour",
+    body: "<p>Your storage is full. Your files will be <b>permanently deleted</b> in 1 hour unless you upgrade now.</p>",
+    link: { text: "Upgrade now", url: "candycane-cloud.ru/upgrade" },
+    why: "The display name looks right, but the address ends in .ru with a hyphen. Always check the address, not just the name." },
+  { phish: true, name: "NPU Registrar", addr: "refunds@npu-refunds.com",
+    subject: "You have a tuition refund of $350",
+    body: "<p>You are eligible for a refund. Enter your bank details to receive it today.</p>",
+    link: { text: "Claim refund", url: "npu-refunds.com/claim" },
+    why: "Universities use npu.edu, not a random .com. And no real refund starts with an email asking for your bank details." },
+  { phish: true, name: "Snowflake Pay", addr: "no-reply@snowflakepay.co",
+    subject: "You received $250!",
+    body: "<p>Dear Customer, a payment of <b>$250</b> is waiting for you. Click below to accept it.</p>",
+    link: { text: "Accept payment", url: "snowflakepay.co/accept" },
+    why: "A generic \"Dear Customer\", free money, and the address ends in .co instead of .com." },
+  { phish: true, name: "Santa's Workshop IT", addr: "it@santasworkshop.com",
+    subject: "Verify it's you",
+    body: "<p>We just sent a 6-digit code to your phone. Please <b>reply with the code</b> so we can confirm your identity.</p>",
+    why: "That code is the key to your account. No real IT team asks you to read it back to them." },
+  { phish: true, name: "NPU Scholarships", addr: "scholarships@npu-edu.org",
+    subject: "You've been awarded a $2,000 scholarship",
+    body: "<p>Congratulations! Pay a <b>$30 processing fee</b> within 48 hours to receive your scholarship.</p>",
+    link: { text: "Pay fee", url: "npu-edu.org/scholarship" },
+    why: "You never applied, a real scholarship never asks you to pay first, and the domain isn't npu.edu." },
+  { phish: true, name: "Campus IT Desk", addr: "it-support@npu-wifi.net",
+    subject: "Renew your campus Wi-Fi access",
+    body: "<p>Your Wi-Fi access expires today. Scan the QR code in the attachment to renew it.</p>",
+    attach: "wifi-renew-qr.png",
+    why: "A QR code hides the link, so you can't check it first. The sender is npu-wifi.net, not npu.edu." }
+];
+
+// ---------- Settings ----------
+const ROUNDS = 6;
+const TIME_LIMIT = 60; // seconds
+
+// ---------- Helpers ----------
+const $ = id => document.getElementById(id);
+function show(id) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  $(id).classList.add("active");
+}
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+const SEEN_KEY = "stp_seen";
+function getSeen() { try { return JSON.parse(localStorage.getItem(SEEN_KEY)) || []; } catch (e) { return []; } }
+function saveSeen(a) { try { localStorage.setItem(SEEN_KEY, JSON.stringify(a)); } catch (e) {} }
+function rnd(lo, hi) { return lo + Math.floor(Math.random() * (hi - lo + 1)); }
+function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+
+// Fill placeholders so the same email looks a little different each time
+function instantiate(e) {
+  const v = {
+    n5: rnd(10000, 99999),
+    n6: rnd(100000, 999999),
+    amt: pick(["1.99", "2.99", "4.99", "5.99", "7.99", "9.99", "12.50", "19.99"]),
+    day: pick(["Monday", "Tuesday", "Wednesday", "Thursday", "Saturday", "Sunday"])
+  };
+  const f = x => typeof x === "string" ? x.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m)) : x;
+  const out = Object.assign({}, e, { subject: f(e.subject), body: f(e.body), why: f(e.why), attach: f(e.attach) });
+  if (e.link) out.link = { text: f(e.link.text), url: f(e.link.url) };
+  return out;
+}
+
+function buildDeck() {
+  let seen = getSeen();
+  if (seen.length > POOL.length - 14) seen = []; // pool nearly used up, start over
+  const take = (isPhish, n) => {
+    const all = shuffle(POOL.map((e, i) => i).filter(i => POOL[i].phish === isPhish));
+    const fresh = all.filter(i => seen.indexOf(i) === -1);
+    const old = all.filter(i => seen.indexOf(i) !== -1);
+    return fresh.concat(old).slice(0, n);
+  };
+  const nPhish = 2 + Math.floor(Math.random() * 3); // 2 to 4 phish per game
+  const chosen = take(true, nPhish).concat(take(false, ROUNDS - nPhish));
+  saveSeen(seen.concat(chosen));
+  return shuffle(chosen).map(i => instantiate(POOL[i]));
+}
+function esc(s) {
+  return s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+// ---------- Game state ----------
+let deck = [], idx = 0, timeLeft = TIME_LIMIT, timer = null, paused = false, locked = false;
+
+function renderEmail(e) {
+  let html = `
+    <div class="email-head">
+      <div class="from-row">
+        <div class="avatar">${esc(e.name.charAt(0))}</div>
+        <div>
+          <div class="from-name">${esc(e.name)}</div>
+          <div class="from-addr">&lt;${esc(e.addr)}&gt;</div>
+        </div>
+      </div>
+      <div class="subject">${esc(e.subject)}</div>
+    </div>
+    <div class="email-body">${e.body}`;
+  if (e.link) {
+    html += `<span class="link-btn">${esc(e.link.text)}</span><div class="link-url">${esc(e.link.url)}</div>`;
+  }
+  if (e.attach) {
+    html += `<div class="attach">📎 ${esc(e.attach)}</div>`;
+  }
+  html += `</div>`;
+  $("email").innerHTML = html;
+  $("progress").textContent = `${idx + 1} / ${ROUNDS}`;
+}
+
+function tick() {
+  if (paused) return;
+  timeLeft -= 0.1;
+  if (timeLeft <= 0) {
+    timeLeft = 0;
+    updateTimer();
+    endGame(false, "Time's up!", "You ran out of time. Phishers count on people rushing, so slow down, but not too much!");
+    return;
+  }
+  updateTimer();
+}
+function updateTimer() {
+  $("time").textContent = Math.ceil(timeLeft) + "s";
+  const fill = $("timer-fill");
+  fill.style.width = (timeLeft / TIME_LIMIT * 100) + "%";
+  fill.classList.toggle("low", timeLeft <= 10);
+}
+
+function startGame() {
+  deck = buildDeck();
+  idx = 0;
+  timeLeft = TIME_LIMIT;
+  paused = false;
+  locked = false;
+  updateTimer();
+  renderEmail(deck[0]);
+  show("s-game");
+  clearInterval(timer);
+  timer = setInterval(tick, 100);
+}
+
+function answer(choice) {
+  if (locked) return;
+  locked = true;
+  const e = deck[idx];
+  const correct = (choice === "phish") === e.phish;
+  if (!correct) {
+    const title = e.phish ? "You got phished!" : "That one was legit!";
+    endGame(false, title, e.why);
+    return;
+  }
+  paused = true;
+  $("fb-title").textContent = e.phish ? "✅ Correct, it's a phish!" : "✅ Correct, it's legit!";
+  $("fb-why").textContent = e.why;
+  $("feedback").classList.add("show");
+  setTimeout(() => {
+    $("feedback").classList.remove("show");
+    idx++;
+    if (idx >= ROUNDS) {
+      endGame(true);
+    } else {
+      renderEmail(deck[idx]);
+      paused = false;
+      locked = false;
+    }
+  }, 1800);
+}
+
+function endGame(won, title, why) {
+  clearInterval(timer);
+  if (won) {
+    showWin();
+    snowIntensity = 2.5;
+  } else {
+    $("lose-title").textContent = title;
+    $("lose-why").textContent = why;
+    show("s-lose");
+  }
+}
+
+// ---------- Win screen (one reward per phone) ----------
+function showWin() {
+  const st = SEC.Reward.mount($("reward"), "phish");
+  $("win-title").innerHTML = st === "used" ? "Nice <span>run!</span>" : "You <span>won!</span>";
+  show("s-win");
+}
+
+// ---------- Events ----------
+$("start").addEventListener("click", startGame);
+$("retry").addEventListener("click", startGame);
+$("again").addEventListener("click", startGame);
+document.querySelectorAll("[data-answer]").forEach(b =>
+  b.addEventListener("click", () => answer(b.dataset.answer)));
+
+// ---------- Snow ----------
+const canvas = $("snow"), ctx = canvas.getContext("2d");
+let flakes = [], snowIntensity = 1;
+function resize() {
+  canvas.width = innerWidth * devicePixelRatio;
+  canvas.height = innerHeight * devicePixelRatio;
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+}
+addEventListener("resize", resize);
+resize();
+for (let i = 0; i < 70; i++) {
+  flakes.push({ x: Math.random() * innerWidth, y: Math.random() * innerHeight,
+    r: 1 + Math.random() * 2.5, s: 0.4 + Math.random() * 1, d: Math.random() * Math.PI * 2 });
+}
+function snow() {
+  ctx.clearRect(0, 0, innerWidth, innerHeight);
+  ctx.fillStyle = "rgba(255,255,255,.85)";
+  for (const f of flakes) {
+    f.y += f.s * snowIntensity;
+    f.d += 0.02;
+    f.x += Math.sin(f.d) * 0.5;
+    if (f.y > innerHeight + 5) { f.y = -5; f.x = Math.random() * innerWidth; }
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  requestAnimationFrame(snow);
+}
+snow();
+
+// If they refresh while their prize code is still valid, bring it back
+if (SEC.Reward.state("phish") === "active") showWin();
+</script>
+</body>
+</html>

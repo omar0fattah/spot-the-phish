@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Fake Link Spotter</title>
+<link rel="stylesheet" href="../shared.css">
+</head>
+<body>
+<canvas id="snow"></canvas>
+<div class="wrap">
+
+  <section class="screen active" id="s-start">
+    <a class="back" href="../">← All activities</a>
+    <h1>🔗 Fake Link <span>Spotter</span></h1>
+    <p class="sub">The Grinch is sending links everywhere. Which ones are safe?</p>
+    <div class="rules">
+      <ul>
+        <li>You'll see one link at a time.</li>
+        <li>Tap <b>Safe</b> or <b>Fake</b>.</li>
+        <li>Get <b>10 right</b> before you make <b>3 mistakes</b>.</li>
+        <li>You get <b>12 seconds</b> per link.</li>
+      </ul>
+    </div>
+    <p class="note">💡 On a phone you can't hover over a link. <b>Press and hold</b> it to see where it really goes.</p>
+    <button class="btn btn-red btn-bottom" id="start">Start 🎄</button>
+  </section>
+
+  <section class="screen" id="s-game">
+    <div class="hud"><span id="progress">0 / 10</span><span class="hearts" id="hearts">❤️❤️❤️</span><span id="time">12s</span></div>
+    <div class="bar" id="bar"><i id="bar-fill"></i></div>
+    <div class="bubble">
+      <div class="ctx" id="ctx"></div>
+      <div class="url" id="url"></div>
+    </div>
+    <div class="choices">
+      <button class="btn btn-green" data-answer="safe">✅ Safe</button>
+      <button class="btn btn-red" data-answer="fake">🚫 Fake</button>
+    </div>
+  </section>
+
+  <section class="screen" id="s-lose">
+    <div class="big-emoji">🔗</div>
+    <h1 id="lose-title">Out of lives!</h1>
+    <div class="lose-why" id="lose-why"></div>
+    <button class="btn btn-red btn-bottom" id="retry">Try again</button>
+    <a class="back" href="../" style="text-align:center">← All activities</a>
+  </section>
+
+  <section class="screen" id="s-win">
+    <div class="big-emoji"><span class="tree">🎄</span></div>
+    <h1 id="win-title">You <span>won!</span></h1>
+    <div id="reward"></div>
+    <div data-join></div>
+    <button class="btn btn-ghost" id="again" style="margin-top:16px">Play again for fun</button>
+    <a class="back" href="../" style="text-align:center">← All activities</a>
+  </section>
+</div>
+
+<div class="feedback" id="feedback">
+  <div class="fb-card">
+    <div class="fb-title" id="fb-title"></div>
+    <div class="url" id="fb-url"></div>
+    <div class="fb-why" id="fb-why"></div>
+    <button class="btn btn-red" id="next">Next →</button>
+  </div>
+</div>
+
+<script src="../config.js"></script>
+<script src="../shared.js"></script>
+<script>
+// [url, real domain to highlight, where the link came from, why]
+const SAFE = [
+  ["https://northpolebank.com/login", "northpolebank.com", "Email from North Pole Bank: \"Your statement is ready\"", "The domain is exactly northpolebank.com, with nothing extra before or after it."],
+  ["https://www.reindeerexpress.com/track/RX-48213", "reindeerexpress.com", "Text from Reindeer Express: \"Track your parcel\"", "www. is a normal start. The part that counts is reindeerexpress.com."],
+  ["https://mail.elfmail.com/inbox", "elfmail.com", "You open your ElfMail inbox", "A word before the domain (mail.) is fine. Look at the end of the address before the first slash: elfmail.com."],
+  ["https://portal.npu.edu/grades", "npu.edu", "Email from your university: \"Grades are posted\"", "portal. is just a section of npu.edu, which is the real university domain."],
+  ["https://santasworkshop.com/careers", "santasworkshop.com", "A job posting from Santa's Workshop", "A plain, real domain with a normal path."],
+  ["https://snowstream.com/account", "snowstream.com", "You tap \"Manage plan\" in the SnowStream app", "Exact domain snowstream.com. Nothing tricky."],
+  ["https://gingerbreadcafe.com/menu", "gingerbreadcafe.com", "Poster at the café: \"Scan for the menu\"", "Exact domain, and it leads to a menu, not a login."],
+  ["https://library.npu.edu/renew", "npu.edu", "Library email: \"Renew your book\"", "library. is part of npu.edu, so it belongs to the university."],
+  ["https://jinglemobile.com/pay", "jinglemobile.com", "Jingle Mobile app: \"Pay your bill\"", "The domain is exactly jinglemobile.com."],
+  ["https://holly-shop.com/orders", "holly-shop.com", "Order email from Holly Shop", "Holly Shop's real domain has a hyphen. A hyphen is fine when the real company uses it, so check the official site if you are unsure."],
+  ["https://yulegames.com/support", "yulegames.com", "A help page on Yule Games", "Exact domain, and support pages live on the main domain."],
+  ["https://sleighrides.com/receipt/8821", "sleighrides.com", "Receipt email from Sleigh Rides", "Exact domain and a normal receipt path."],
+  ["https://frostyfitness.com/classes", "frostyfitness.com", "Class reminder from Frosty Fitness", "Exact domain."],
+  ["https://tinseltickets.com/my-tickets", "tinseltickets.com", "Tinsel Tickets: \"See your tickets\"", "Exact domain."],
+  ["https://candycanecloud.com/files", "candycanecloud.com", "Candy Cane Cloud: \"View your files\"", "Exact domain."],
+  ["https://snowflakepay.com/activity", "snowflakepay.com", "Snowflake Pay: \"See your recent activity\"", "Exact domain, ending in .com like the real one."],
+  ["https://help.northpolebank.com/contact", "northpolebank.com", "North Pole Bank website: \"Contact support\"", "help. is a section of northpolebank.com. The real domain is at the end."],
+  ["https://npu.edu/clubs/securians", "npu.edu", "A university club page", "The plain university domain with a normal path."],
+  ["https://shop.reindeerexpress.com/stamps", "reindeerexpress.com", "Reindeer Express app: \"Buy stamps\"", "shop. is a section of reindeerexpress.com."],
+  ["https://accounts.elfmail.com/security", "elfmail.com", "ElfMail app: \"Security settings\"", "accounts. is a section of elfmail.com."]
+];
+const FAKE = [
+  ["https://northpolebank.com.secure-login.net/verify", "secure-login.net", "Email: \"Verify your North Pole Bank account\"", "Read from the right. The real domain is secure-login.net, and northpolebank.com at the start is just decoration. A padlock (https) does not make a site safe."],
+  ["https://northpole-bank.com/login", "northpole-bank.com", "Text: \"North Pole Bank: your card is locked\"", "The real bank is northpolebank.com. This one has an extra hyphen."],
+  ["https://reindeerexpres.com/track", "reindeerexpres.com", "Text: \"Your parcel is waiting\"", "One letter is missing: reindeerexpres, not reindeerexpress."],
+  ["https://elfmai1.com/login", "elfmai1.com", "Email: \"Your mailbox is full\"", "The number 1 is pretending to be the letter l."],
+  ["http://npu.edu.grades-portal.com/login", "grades-portal.com", "Email: \"Check your grades now\"", "The real domain is grades-portal.com. npu.edu is only the beginning of a fake address. It also lacks the padlock (http)."],
+  ["https://santasworkshop.com@evil-promo.top/win", "evil-promo.top", "Message: \"Santa's Workshop prize draw\"", "Everything before the @ is ignored. This link really goes to evil-promo.top."],
+  ["https://snowstream.co/billing", "snowstream.co", "Text: \"Payment failed, update your card\"", "It ends in .co, not .com. One letter changes the whole site."],
+  ["https://gingerbread-cafe.xyz/coupon", "gingerbread-cafe.xyz", "Message: \"Free coffee for a year!\"", "Wrong ending (.xyz) and a deal that is too good to be true."],
+  ["https://tiny.link/Xk29a", "tiny.link", "Text from an unknown number: \"You won a prize! Claim here\"", "A shortened link hides where it goes. Don't tap one from someone you don't know."],
+  ["https://jinglemobile.com-pay.info/pay", "com-pay.info", "Text: \"Your bill is overdue\"", "The real domain is com-pay.info. jinglemobile.com is only the start of the address."],
+  ["https://yule-games.co/verify", "yule-games.co", "Message: \"Account reported, verify now\"", "The real site is yulegames.com. This one has a hyphen and ends in .co."],
+  ["https://sleighrides.com.driver-pay.top", "driver-pay.top", "Text: \"Pay your driver's return fee\"", "The real domain is driver-pay.top, not sleighrides.com."],
+  ["https://frostyfitness.win/free", "frostyfitness.win", "Message: \"Free 1-year membership\"", "Wrong ending (.win) and a free offer you never asked for."],
+  ["https://tinsel-tickets.net/login", "tinsel-tickets.net", "Email: \"Log in to see your tickets\"", "The real site is tinseltickets.com. This one has a hyphen and ends in .net."],
+  ["https://candycanecloud.ru/files", "candycanecloud.ru", "Email: \"Your files will be deleted\"", "It ends in .ru, not .com. The name matches but the ending does not."],
+  ["https://snowflakepay.co/accept", "snowflakepay.co", "Message: \"You received $250\"", "It ends in .co instead of .com, and free money you didn't expect is a red flag."],
+  ["https://login.npu.edu.verify-account.org", "verify-account.org", "Email: \"Confirm your university login\"", "The real domain is verify-account.org. npu.edu is hidden in the middle."],
+  ["https://npu-edu-refund.com/claim", "npu-edu-refund.com", "Email: \"Claim your tuition refund\"", "The university uses npu.edu. This is a different website made to look like it."],
+  ["https://reindeerexpress.corn/track", "reindeerexpress.corn", "Text: \"Delivery update\"", "Look at the ending: .corn, not .com. The letters r and n squeezed together look like an m."],
+  ["https://santasworkshop.com.hr-portal.net/payslip", "hr-portal.net", "Email: \"Your payslip is ready\"", "The real domain is hr-portal.net. santasworkshop.com is only the start."]
+];
+
+const { Reward, esc, shuffle, rnd, getJSON, setJSON } = SEC;
+const $ = id => document.getElementById(id);
+const TARGET = 10, LIVES = 3, SECONDS = 12, DECK = 12;
+
+function show(id) { document.querySelectorAll(".screen").forEach(s => s.classList.remove("active")); $(id).classList.add("active"); }
+function hl(url, real) {
+  const k = url.lastIndexOf(real);
+  if (k < 0) return esc(url);
+  return esc(url.slice(0, k)) + "<mark>" + esc(real) + "</mark>" + esc(url.slice(k + real.length));
+}
+
+// Build a deck of 12 links, preferring ones this phone has not seen yet
+const SEEN = "securians_links_seen";
+const ALL = SAFE.map(a => ({ safe: true, a })).concat(FAKE.map(a => ({ safe: false, a })));
+function buildDeck() {
+  let seen = getJSON(SEEN, []);
+  if (seen.length > ALL.length - 16) seen = [];
+  const nFake = rnd(5, 7);
+  const take = (isSafe, n) => {
+    const idx = shuffle(ALL.map((x, i) => i).filter(i => ALL[i].safe === isSafe));
+    return idx.filter(i => seen.indexOf(i) === -1).concat(idx.filter(i => seen.indexOf(i) !== -1)).slice(0, n);
+  };
+  const chosen = take(false, nFake).concat(take(true, DECK - nFake));
+  setJSON(SEEN, seen.concat(chosen));
+  return shuffle(chosen).map(i => ({ safe: ALL[i].safe, url: ALL[i].a[0], real: ALL[i].a[1], ctx: ALL[i].a[2], why: ALL[i].a[3] }));
+}
+
+let deck, idx, right, lives, left, timer, paused, locked;
+
+function renderHearts() { $("hearts").textContent = "❤️".repeat(lives) + "🖤".repeat(LIVES - lives); }
+function render() {
+  const it = deck[idx];
+  $("ctx").textContent = it.ctx;
+  $("url").textContent = it.url;
+  $("progress").textContent = right + " / " + TARGET;
+  renderHearts();
+}
+function updateTimer() {
+  $("time").textContent = Math.ceil(left) + "s";
+  $("bar-fill").style.width = (left / SECONDS * 100) + "%";
+  $("bar").classList.toggle("low", left <= 4);
+}
+function tick() {
+  if (paused) return;
+  left -= 0.1;
+  if (left <= 0) { left = 0; updateTimer(); answer(null); return; }
+  updateTimer();
+}
+function startGame() {
+  deck = buildDeck(); idx = 0; right = 0; lives = LIVES; locked = false; paused = false; left = SECONDS;
+  render(); updateTimer(); show("s-game");
+  clearInterval(timer); timer = setInterval(tick, 100);
+}
+function answer(choice) {
+  if (locked) return;
+  locked = true; paused = true;
+  const it = deck[idx];
+  const ok = choice !== null && (choice === "safe") === it.safe;
+  if (ok) right++; else lives--;
+  $("progress").textContent = right + " / " + TARGET; renderHearts();
+  $("fb-title").className = "fb-title " + (ok ? "ok" : "bad");
+  $("fb-title").textContent = choice === null ? "⏰ Time's up!" : ok ? "✅ Correct, it's " + (it.safe ? "safe!" : "fake!") : "❌ That one was " + (it.safe ? "safe!" : "fake!");
+  $("fb-url").innerHTML = hl(it.url, it.real);
+  $("fb-why").textContent = it.why;
+  $("feedback").classList.add("show");
+  lastWhy = it.why;
+}
+let lastWhy = "";
+function next() {
+  $("feedback").classList.remove("show");
+  if (right >= TARGET) return finish(true);
+  if (lives <= 0) return finish(false);
+  idx++; left = SECONDS; locked = false; paused = false;
+  render(); updateTimer();
+}
+function finish(won) {
+  clearInterval(timer);
+  const best = Math.max(right, getJSON("securians_links_best", 0));
+  setJSON("securians_links_best", best);
+  if (won) { showWin(); }
+  else {
+    $("lose-title").textContent = "Out of lives!";
+    $("lose-why").innerHTML = "You got <b>" + right + "</b> right (your best on this phone: " + best + "). You need " + TARGET + ".<br><br>Last one: " + esc(lastWhy);
+    show("s-lose");
+  }
+}
+function showWin() {
+  const st = Reward.mount($("reward"), "links");
+  $("win-title").innerHTML = st === "used" ? "Nice <span>run!</span>" : "You <span>won!</span>";
+  show("s-win");
+}
+
+$("start").addEventListener("click", startGame);
+$("retry").addEventListener("click", startGame);
+$("again").addEventListener("click", startGame);
+$("next").addEventListener("click", next);
+document.querySelectorAll("[data-answer]").forEach(b => b.addEventListener("click", () => answer(b.dataset.answer)));
+SEC.startSnow($("snow"));
+
+// If they refresh while their reward is still valid, bring it back
+if (Reward.state("links") === "active") showWin();
+</script>
+</body>
+</html>
